@@ -1,0 +1,45 @@
+name: IPA olustur
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dosyalari klasorlere yerlestir
+        run: |
+          mkdir -p BBA/Resources BBA/Assets.xcassets/AppIcon.appiconset
+          for f in BBAApp.swift ContentView.swift; do [ -f "$f" ] && mv "$f" BBA/; done
+          [ -f index.html ] && mv index.html BBA/Resources/
+          for f in Contents.json icon.png; do [ -f "$f" ] && mv "$f" BBA/Assets.xcassets/AppIcon.appiconset/; done
+          ls -R BBA
+
+      - name: XcodeGen kur
+        run: brew install xcodegen
+
+      - name: Simgeyi 1024x1024 yap
+        run: sips -z 1024 1024 AppIcon-1024.png --out BBA/Assets.xcassets/AppIcon.appiconset/icon.png
+
+      - name: Xcode projesini olustur
+        run: xcodegen generate
+
+      - name: Imzasiz derle
+        run: |
+          xcodebuild -project BBA.xcodeproj -target BBA -configuration Release \
+            -sdk iphoneos SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: IPA paketle
+        run: |
+          mkdir Payload
+          cp -R build/Release-iphoneos/BBA.app Payload/
+          zip -qry BBA.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BBA-ipa
+          path: BBA.ipa
